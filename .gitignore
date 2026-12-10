@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Environment & secrets
+.env
+
+# Runtime artifacts & data
+data/
+checkpoints/
+evaluation/results/
+*.jsonl
+*.parquet
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

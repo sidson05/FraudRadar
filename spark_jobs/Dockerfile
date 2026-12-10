@@ -19,9 +19,10 @@ jars = [ \
 ]; \
 [urllib.request.urlretrieve(u, os.path.join('/opt/spark/jars', os.path.basename(u))) for u in jars]"
 
-RUN mkdir -p /opt/spark-data/checkpoints /opt/spark-data/clean_transactions
+RUN mkdir -p /opt/spark-data/checkpoints /opt/spark-data/clean_transactions /evaluation
 
-COPY . .
+COPY . /app/spark_jobs/
 
 ENV PYSPARK_PYTHON=python3
 ENV PYSPARK_DRIVER_PYTHON=python3
+ENV PYTHONPATH=/app

@@ -73,16 +73,18 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fraud_password}
       SPARK_CHECKPOINT_DIR: /opt/spark-data/checkpoints
       CLEAN_TXNS_PARQUET_DIR: /opt/spark-data/clean_transactions
+      STREAMING_METRICS_LOG: /evaluation/streaming_metrics.jsonl
     depends_on:
       kafka-init:
         condition: service_completed_successfully
       postgres:
         condition: service_healthy
     volumes:
-      - ./spark_jobs:/app
+      - ./spark_jobs:/app/spark_jobs
       - ./tests:/app/tests
+      - ./evaluation:/evaluation
       - spark_data:/opt/spark-data
-    command: ["tail", "-f", "/dev/null"]
+    command: ["/opt/spark/bin/spark-submit", "--master", "local[*]", "/app/spark_jobs/streaming_job.py"]
 
   api:
     build:

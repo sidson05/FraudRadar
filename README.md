@@ -37,3 +37,27 @@ fraud-pipeline/
      ```bash
      docker exec fraud-postgres psql -U fraud_user -d fraud_db -c "\dt"
      ```
+
+## Phase 2: High-Throughput Event Producer
+
+The producer pre-generates pools of users (with baseline average spend), merchants, and cities at startup, then emits calibrated normal traffic, ~5% out-of-order `event_time` jitter, borderline noise, and ~2.5% fraudulent transactions across three patterns (`BURST`, `REPEATED_FAILED_PAYMENTS`, `ABNORMAL_AMOUNT`) while writing hidden labels to `ground_truth.jsonl`.
+
+### Run via Docker Compose (against Kafka)
+
+```bash
+# 1K events/sec for 120 seconds
+docker-compose run --rm producer python -u -m producer.producer --rate 1000 --duration 120
+
+# 5K events/sec for 120 seconds
+docker-compose run --rm producer python -u -m producer.producer --rate 5000 --duration 120
+
+# 10K events/sec for 120 seconds (also mirror raw events for Phase 5 batch baseline)
+docker-compose run --rm producer python -u -m producer.producer --rate 10000 --duration 120 --events-out-path /evaluation/events.jsonl
+```
+
+### Local Dry-Run & Unit Tests
+
+```bash
+pytest -v tests/test_producer.py
+python -m producer.producer --dry-run --rate 10000 --total-events 20000 --ground-truth-path evaluation/ground_truth.jsonl
+```

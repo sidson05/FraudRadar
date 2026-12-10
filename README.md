@@ -61,3 +61,22 @@ docker-compose run --rm producer python -u -m producer.producer --rate 10000 --d
 pytest -v tests/test_producer.py
 python -m producer.producer --dry-run --rate 10000 --total-events 20000 --ground-truth-path evaluation/ground_truth.jsonl
 ```
+
+## Phase 3: Spark Structured Streaming Job
+
+The Spark job reads JSON events from Kafka (`transactions`), parses an explicit schema, applies a 2-minute `event_time` watermark, and evaluates all three fraud rules in a single pass per `user_id` via `applyInPandasWithState` (`RocksDBStateStoreProvider` + `EventTimeTimeout`):
+
+- **`BURST`**: `>= 5` transactions for a user within a 2-minute sliding window.
+- **`REPEATED_FAILED_PAYMENTS`**: `>= 3` `FAILED` payments for a user within 2 minutes.
+- **`ABNORMAL_AMOUNT`**: `amount > 10x` the user's running baseline average (after `>= 3` historical transactions; spikes do not poison the baseline).
+
+Flagged transactions and per-batch totals are idempotently persisted to PostgreSQL (`COPY` + `ON CONFLICT (txn_id) DO NOTHING`), clean transactions are written to Parquet, and `StreamingQueryProgress` metrics are logged to `evaluation/streaming_metrics.jsonl`.
+
+```bash
+# Runs automatically with `docker-compose up -d --build` (Spark UI at http://localhost:4040)
+# Console-only smoke test inside the Spark container:
+docker exec -it fraud-spark /opt/spark/bin/spark-submit --master local[*] /app/spark_jobs/streaming_job.py --console-only
+
+# Run Phase 3 unit tests:
+pytest -v tests/test_rules.py tests/test_postgres_sink.py
+```

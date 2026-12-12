@@ -26,3 +26,16 @@ CREATE TABLE IF NOT EXISTS batch_metrics (
     flagged_rows INTEGER NOT NULL,
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_batch_metrics_recorded_at
+    ON batch_metrics (recorded_at DESC);
+
+-- Unnests comma-separated rule reasons for per-rule aggregations
+CREATE OR REPLACE VIEW v_fraud_reason_counts AS
+SELECT
+    TRIM(reason) AS reason,
+    COUNT(*)::BIGINT AS count
+FROM flagged_transactions,
+     LATERAL unnest(string_to_array(reasons, ',')) AS reason
+WHERE TRIM(reason) <> ''
+GROUP BY TRIM(reason);

@@ -80,3 +80,25 @@ docker exec -it fraud-spark /opt/spark/bin/spark-submit --master local[*] /app/s
 # Run Phase 3 unit tests:
 pytest -v tests/test_rules.py tests/test_postgres_sink.py
 ```
+
+## Phase 4: Storage & FastAPI Service
+
+PostgreSQL stores `flagged_transactions` (indexed by `flagged_at DESC`, `user_id`, and `reasons`), `batch_metrics`, and the `v_fraud_reason_counts` view for multi-rule breakdowns. FastAPI serves live queries on port `8000` (interactive docs at `http://localhost:8000/docs`):
+
+```bash
+# Health check
+curl http://localhost:8000/health
+
+# Latest flagged transactions (supports limit, offset, user_id, reason)
+curl "http://localhost:8000/flagged?limit=50"
+curl "http://localhost:8000/flagged?reason=BURST&limit=20"
+
+# Single flagged transaction lookup
+curl http://localhost:8000/flagged/<txn_id>
+
+# Aggregate stats: total processed, fraud rate %, counts per reason, avg/p95 latency
+curl http://localhost:8000/stats
+
+# Run Phase 4 API unit tests
+pytest -v tests/test_api.py
+```

@@ -1,104 +1,95 @@
-# FraudRadar — Real-Time Fraud Detection Pipeline (Kafka + PySpark + PostgreSQL + FastAPI)
+# FraudRadar — Real-Time Fraud Detection Pipeline
 
-Real-time streaming fraud detection pipeline ingesting synthetic e-commerce transactions into Apache Kafka (KRaft mode), detecting burst, repeated-failure, and abnormal-amount patterns via PySpark Structured Streaming, persisting alerts to PostgreSQL, and serving results through FastAPI.
+[![FraudRadar CI](https://github.com/sidson05/FraudRadar/actions/workflows/ci.yml/badge.svg)](https://github.com/sidson05/FraudRadar/actions/workflows/ci.yml)
+
+End-to-end streaming fraud detection pipeline ingesting synthetic e-commerce transactions into **Apache Kafka (KRaft mode)**, evaluating stateful fraud rules in **PySpark Structured Streaming** (`applyInPandasWithState` + RocksDB state store), persisting alerts idempotently to **PostgreSQL**, archiving clean events to **Parquet**, and serving real-time analytics through **FastAPI**.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    P["Producer (confluent-kafka + orjson)"] -->|"JSON events (keyed by user_id)"| K["Apache Kafka KRaft (topic: transactions, 3 partitions)"]
+    P -.->|"Hidden labels"| GT["ground_truth.jsonl"]
+    K --> S["PySpark Structured Streaming (2m watermark + RocksDB applyInPandasWithState)"]
+    S -->|"COPY + ON CONFLICT DO NOTHING"| PG["PostgreSQL (flagged_transactions, batch_metrics)"]
+    S -->|"Append"| PQ["Parquet (clean_transactions)"]
+    S -->|"StreamingQueryProgress"| ML["streaming_metrics.jsonl"]
+    PG --> API["FastAPI (/health, /flagged, /stats)"]
+```
+
+For deeper design rationale (why `applyInPandasWithState`, baseline-poisoning protection, and `COPY` upsert idempotency), see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Project Structure
 
 ```text
 fraud-pipeline/
-├── docker-compose.yml
-├── .env.example
-├── producer/          # High-throughput event generator (Phase 2)
-├── spark_jobs/        # Streaming & batch Spark jobs + rules (Phase 3)
-├── api/               # FastAPI service
-├── sql/               # PostgreSQL schema & indexes
-├── evaluation/        # Throughput, latency & precision/recall scripts (Phase 5)
-├── tests/             # Rule unit tests (Phase 6)
-└── README.md
+├── .github/workflows/ci.yml   # GitHub Actions CI (pytest + compose config)
+├── docker-compose.yml         # Kafka (KRaft), topic init, Postgres, Spark, FastAPI, Producer
+├── Makefile                   # Shortcuts for stack, producer loads, and tests
+├── pyproject.toml             # Pytest & Ruff configuration
+├── producer/                  # High-throughput event generator (1K–10K+ events/sec)
+├── spark_jobs/                # PySpark Structured Streaming job, schemas, rules & sinks
+├── api/                       # FastAPI service (/health, /flagged, /flagged/{txn_id}, /stats)
+├── sql/init.sql               # Postgres tables, indexes & v_fraud_reason_counts view
+├── scripts/smoke_check.py     # Live HTTP health & stats verification script
+├── docs/                      # Architecture deep-dive & demo/resume notes
+├── evaluation/                # Ground-truth & streaming metrics output directory
+└── tests/                     # Unit & producer-to-rule-engine tests
 ```
 
-## Quick Start (Phase 1 Infrastructure)
+## Fraud Detection Rules
 
-1. Optionally copy `.env.example` to `.env`:
+Evaluated per `user_id` in chronological event-time order with a 2-minute watermark:
+
+| Rule | Trigger Condition | Design Detail |
+|---|---|---|
+| `BURST` | `>= 5` transactions within trailing 2 minutes | Evaluated per event without sliding-window duplicate alerts |
+| `REPEATED_FAILED_PAYMENTS` | `>= 3` `FAILED` payments within trailing 2 minutes | Only flags `FAILED` transactions; subsequent `SUCCESS` events are not mislabeled |
+| `ABNORMAL_AMOUNT` | `amount > 10x` user's running baseline average | Requires `>= 3` prior txns; flagged spikes do not update the baseline average |
+
+## Quick Start
+
+1. **Configure environment (optional):**
    ```bash
    cp .env.example .env
    ```
-2. Start Kafka (KRaft), topic initialization (`transactions`, 3 partitions), PostgreSQL, Spark, and FastAPI:
+2. **Start infrastructure & streaming job** (ensure Docker Desktop has 6–8 GB RAM allocated):
    ```bash
-   docker-compose up -d --build
+   make up
+   # or: docker compose up -d --build
    ```
-3. Verify services:
-   - **FastAPI health check:** `http://localhost:8000/health`
-   - **Kafka topic check:**
-     ```bash
-     docker exec fraud-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic transactions
-     ```
-   - **Postgres schema check:**
-     ```bash
-     docker exec fraud-postgres psql -U fraud_user -d fraud_db -c "\dt"
-     ```
+3. **Run the event producer** (at 1K, 5K, or 10K events/sec):
+   ```bash
+   make produce-1k
+   # make produce-5k
+   # make produce-10k
+   ```
+4. **Inspect Spark UI, FastAPI docs, and live stats:**
+   - Spark Streaming UI: `http://localhost:4040`
+   - FastAPI Swagger UI: `http://localhost:8000/docs`
+   - Live smoke check: `make smoke` (or `curl http://localhost:8000/stats`)
 
-## Phase 2: High-Throughput Event Producer
+## API Endpoints
 
-The producer pre-generates pools of users (with baseline average spend), merchants, and cities at startup, then emits calibrated normal traffic, ~5% out-of-order `event_time` jitter, borderline noise, and ~2.5% fraudulent transactions across three patterns (`BURST`, `REPEATED_FAILED_PAYMENTS`, `ABNORMAL_AMOUNT`) while writing hidden labels to `ground_truth.jsonl`.
+- `GET /health` — PostgreSQL connectivity check
+- `GET /flagged?limit=50&offset=0&user_id=...&reason=...` — Recent flagged transactions with `detection_latency_ms`
+- `GET /flagged/{txn_id}` — Single flagged transaction lookup
+- `GET /stats` — Total processed events, fraud rate %, counts per rule (`v_fraud_reason_counts`), average & p95 latency
 
-### Run via Docker Compose (against Kafka)
+## Verification & Benchmarks
 
-```bash
-# 1K events/sec for 120 seconds
-docker-compose run --rm producer python -u -m producer.producer --rate 1000 --duration 120
+### Verified Local Checks
+- **Unit & pipeline test suite (`python -m pytest -v`):** Covers producer fraud calibration, rate limiting, rule boundaries, `GroupState` timeouts, Postgres `COPY` idempotency, FastAPI endpoints, and producer-to-rule-engine end-to-end parity.
+- **Local producer dry-run throughput (`--dry-run`):**
+  - Unthrottled (`--rate 0`, 50,000 events): **33,027.2 events/sec** (2.662% fraud)
+  - 10K target (`--rate 10000`, 20,000 events): **9,417.9 events/sec** (2.63% fraud)
 
-# 5K events/sec for 120 seconds
-docker-compose run --rm producer python -u -m producer.producer --rate 5000 --duration 120
+### Live Docker Benchmark Results (Template for Phase 5 Runs)
 
-# 10K events/sec for 120 seconds (also mirror raw events for Phase 5 batch baseline)
-docker-compose run --rm producer python -u -m producer.producer --rate 10000 --duration 120 --events-out-path /evaluation/events.jsonl
-```
+| Target Rate | Sustained Processed/sec | p50 Latency | p95 Latency | Precision / Recall |
+|---:|---:|---:|---:|---:|
+| 1,000/s | _Pending live run_ | _Pending_ | _Pending_ | _Pending_ |
+| 5,000/s | _Pending live run_ | _Pending_ | _Pending_ | _Pending_ |
+| 10,000/s | _Pending live run_ | _Pending_ | _Pending_ | _Pending_ |
 
-### Local Dry-Run & Unit Tests
-
-```bash
-pytest -v tests/test_producer.py
-python -m producer.producer --dry-run --rate 10000 --total-events 20000 --ground-truth-path evaluation/ground_truth.jsonl
-```
-
-## Phase 3: Spark Structured Streaming Job
-
-The Spark job reads JSON events from Kafka (`transactions`), parses an explicit schema, applies a 2-minute `event_time` watermark, and evaluates all three fraud rules in a single pass per `user_id` via `applyInPandasWithState` (`RocksDBStateStoreProvider` + `EventTimeTimeout`):
-
-- **`BURST`**: `>= 5` transactions for a user within a 2-minute sliding window.
-- **`REPEATED_FAILED_PAYMENTS`**: `>= 3` `FAILED` payments for a user within 2 minutes.
-- **`ABNORMAL_AMOUNT`**: `amount > 10x` the user's running baseline average (after `>= 3` historical transactions; spikes do not poison the baseline).
-
-Flagged transactions and per-batch totals are idempotently persisted to PostgreSQL (`COPY` + `ON CONFLICT (txn_id) DO NOTHING`), clean transactions are written to Parquet, and `StreamingQueryProgress` metrics are logged to `evaluation/streaming_metrics.jsonl`.
-
-```bash
-# Runs automatically with `docker-compose up -d --build` (Spark UI at http://localhost:4040)
-# Console-only smoke test inside the Spark container:
-docker exec -it fraud-spark /opt/spark/bin/spark-submit --master local[*] /app/spark_jobs/streaming_job.py --console-only
-
-# Run Phase 3 unit tests:
-pytest -v tests/test_rules.py tests/test_postgres_sink.py
-```
-
-## Phase 4: Storage & FastAPI Service
-
-PostgreSQL stores `flagged_transactions` (indexed by `flagged_at DESC`, `user_id`, and `reasons`), `batch_metrics`, and the `v_fraud_reason_counts` view for multi-rule breakdowns. FastAPI serves live queries on port `8000` (interactive docs at `http://localhost:8000/docs`):
-
-```bash
-# Health check
-curl http://localhost:8000/health
-
-# Latest flagged transactions (supports limit, offset, user_id, reason)
-curl "http://localhost:8000/flagged?limit=50"
-curl "http://localhost:8000/flagged?reason=BURST&limit=20"
-
-# Single flagged transaction lookup
-curl http://localhost:8000/flagged/<txn_id>
-
-# Aggregate stats: total processed, fraud rate %, counts per reason, avg/p95 latency
-curl http://localhost:8000/stats
-
-# Run Phase 4 API unit tests
-pytest -v tests/test_api.py
-```
+See [docs/RESUME_NOTES.md](docs/RESUME_NOTES.md) for the demo capture checklist and resume bullet templates.

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Annotated, Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from .db import get_db_connection
@@ -19,10 +21,11 @@ from .schemas import (
 )
 
 router = APIRouter()
+DbConn = Annotated[Any, Depends(get_db_connection)]
 
 
 @router.get("/health", response_model=HealthResponse, tags=["system"])
-def health_check(conn=Depends(get_db_connection)) -> HealthResponse:
+def health_check(conn: DbConn) -> HealthResponse:
     """Verify API and PostgreSQL connectivity."""
     try:
         check_db_health(conn)
@@ -33,11 +36,11 @@ def health_check(conn=Depends(get_db_connection)) -> HealthResponse:
 
 @router.get("/flagged", response_model=FlaggedListResponse, tags=["fraud"])
 def list_flagged(
+    conn: DbConn,
     limit: int = Query(default=50, ge=1, le=500, description="Max rows to return"),
     offset: int = Query(default=0, ge=0, description="Pagination offset"),
     user_id: str | None = Query(default=None, description="Optional exact user_id filter"),
     reason: str | None = Query(default=None, description="Optional exact rule reason filter"),
-    conn=Depends(get_db_connection),
 ) -> FlaggedListResponse:
     """Return latest flagged transactions ordered by flagged_at DESC."""
     items = list_flagged_transactions(
@@ -49,7 +52,7 @@ def list_flagged(
 @router.get("/flagged/{txn_id}", response_model=FlaggedTransaction, tags=["fraud"])
 def get_flagged_by_id(
     txn_id: str,
-    conn=Depends(get_db_connection),
+    conn: DbConn,
 ) -> FlaggedTransaction:
     """Lookup a single flagged transaction by txn_id."""
     record = get_flagged_transaction(conn, txn_id)
@@ -59,6 +62,6 @@ def get_flagged_by_id(
 
 
 @router.get("/stats", response_model=StatsResponse, tags=["fraud"])
-def get_stats(conn=Depends(get_db_connection)) -> StatsResponse:
+def get_stats(conn: DbConn) -> StatsResponse:
     """Return per-reason fraud counts, total processed volume, fraud rate, and latencies."""
     return get_fraud_stats(conn)

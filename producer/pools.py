@@ -45,9 +45,11 @@ def build_reference_pools(
         fake = Faker()
         Faker.seed(seed)
         cities = tuple(fake.city() for _ in range(num_cities))
-        merchants = tuple(f"{fake.company()} #{i}" for i, _ in enumerate(range(num_merchants), start=1))
+        merchants = tuple(f"{fake.company()} #{i}" for i in range(1, num_merchants + 1))
     else:
-        cities = tuple(_FALLBACK_CITIES[i % len(_FALLBACK_CITIES)] + f"_{i}" for i in range(num_cities))
+        cities = tuple(
+            _FALLBACK_CITIES[i % len(_FALLBACK_CITIES)] + f"_{i}" for i in range(num_cities)
+        )
         merchants = tuple(f"Merchant_{i:04d}" for i in range(1, num_merchants + 1))
 
     users = tuple(

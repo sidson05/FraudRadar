@@ -23,3 +23,8 @@
 
 4. **Serving Layer (`api/`)**
    - FastAPI serves `/health`, `/flagged` (paginated + filterable by `user_id` or `reason`), `/flagged/{txn_id}`, and `/stats` (backed by `v_fraud_reason_counts` and `PERCENTILE_CONT(0.95)` latency calculation).
+
+5. **Batch Baseline & Evaluation (`spark_jobs/batch_baseline.py`, `evaluation/`)**
+   - `batch_baseline.py` runs the exact same `evaluate_user_dataframe` rule logic across static JSONL dumps (`--engine spark` or `--engine python`) to measure rule parity (`Jaccard` & `% overlap`) and wall-clock runtime against real-time streaming.
+   - **High-rate Poisson user sizing:** At 5K–10K events/sec, a fixed 3,000-user pool causes normal traffic to collide inside the 2-minute `BURST >= 5` window ($\lambda = 120 \cdot R / U$). Scaling `--num-users` proportionally (`10x–20x` the event rate) keeps normal collision rates negligible (`>98.5%` precision in dry-run benchmarks).
+   - **Causal streaming recall:** Burst and failed-payment sequences are labeled across all events in the injected sequence (`5–7` and `3–5`), while causal real-time detection flags transactions once the window crosses the threshold (events `5+` / `3+`), explaining why per-event recall sits around `~40–44%` while sequence-level detection is near `100%`.

@@ -2,12 +2,13 @@
 
 ## Demo Capture Checklist (Once Docker Stack Is Running)
 
-1. **Start stack & stream at 5K–10K events/sec:**
+1. **Start stack & run full multi-rate benchmarks (1K / 5K / 10K events/sec):**
    ```bash
    make up
-   make produce-5k
+   make benchmark-docker
    ```
 2. **Capture visuals:**
+   - **Benchmark Report (`evaluation/RESULTS.md`):** Copy the live `Sustained Processed/sec`, `p50/p95/p99` latency, and `Precision / Recall` rows into `README.md`.
    - **Spark Streaming UI (`http://localhost:4040`):** Screenshot or GIF of the *Structured Streaming* tab showing `Input Rate` vs. `Process Rate` and `Batch Duration`.
    - **FastAPI Swagger / Output (`http://localhost:8000/docs` and `http://localhost:8000/stats`):** Screenshot or terminal capture of `/stats` and `/flagged?limit=5`.
    - **Smoke check output:** Run `make smoke`.

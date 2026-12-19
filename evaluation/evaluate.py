@@ -86,7 +86,11 @@ def format_markdown_row(report: dict) -> str:
     lat = report["latency_ms"]
     cls = report["classification"]
 
-    proc_rate = f"{tp['avg_processed_rows_per_sec']:,.1f}/s" if tp["avg_processed_rows_per_sec"] else "N/A"
+    proc_rate = (
+        f"{tp['avg_processed_rows_per_sec']:,.1f}/s"
+        if tp["avg_processed_rows_per_sec"]
+        else "N/A"
+    )
     p50 = f"{lat['p50_ms']:.1f} ms" if lat["p50_ms"] is not None else "N/A"
     p95 = f"{lat['p95_ms']:.1f} ms" if lat["p95_ms"] is not None else "N/A"
     p99 = f"{lat['p99_ms']:.1f} ms" if lat["p99_ms"] is not None else "N/A"
@@ -95,11 +99,17 @@ def format_markdown_row(report: dict) -> str:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Evaluate FraudRadar detection quality and latency")
+    parser = argparse.ArgumentParser(
+        description="Evaluate FraudRadar detection quality and latency"
+    )
     parser.add_argument("--ground-truth", default="evaluation/ground_truth.jsonl")
     parser.add_argument("--streaming-metrics", default="evaluation/streaming_metrics.jsonl")
     parser.add_argument("--batch-results", default="evaluation/batch_results.json")
-    parser.add_argument("--flagged-jsonl", default=None, help="Offline flagged JSONL instead of Postgres")
+    parser.add_argument(
+        "--flagged-jsonl",
+        default=None,
+        help="Offline flagged JSONL instead of Postgres",
+    )
     parser.add_argument("--postgres-dsn", default=None)
     parser.add_argument("--rate-label", default="1,000/s")
     parser.add_argument("--output-json", default=None)
@@ -125,7 +135,10 @@ def main(argv: list[str] | None = None) -> int:
 
     print(json.dumps(report, indent=2))
     print("\nMarkdown Summary Row:")
-    print("| Target Rate | Sustained Processed/sec | p50 Latency | p95 Latency | p99 Latency | Precision / Recall |")
+    print(
+        "| Target Rate | Sustained Processed/sec | p50 Latency | "
+        "p95 Latency | p99 Latency | Precision / Recall |"
+    )
     print("|---:|---:|---:|---:|---:|---:|")
     print(format_markdown_row(report))
     return 0

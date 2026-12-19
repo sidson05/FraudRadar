@@ -161,7 +161,10 @@ def _write_markdown_report(reports: list[dict], output_md: str, mode: str) -> No
     lines = [
         f"# FraudRadar Benchmark Results ({mode} mode)",
         "",
-        "| Target Rate | Sustained Processed/sec | p50 Latency | p95 Latency | p99 Latency | Precision / Recall |",
+        (
+            "| Target Rate | Sustained Processed/sec | p50 Latency | "
+            "p95 Latency | p99 Latency | Precision / Recall |"
+        ),
         "|---:|---:|---:|---:|---:|---:|",
     ]
     for rep in reports:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
@@ -67,7 +67,7 @@ def test_health_ok_and_db_failure() -> None:
 
 
 def test_list_flagged_returns_items_with_latency_and_filters() -> None:
-    t_event = datetime(2026, 12, 12, 10, 0, 0, tzinfo=timezone.utc)
+    t_event = datetime(2026, 12, 12, 10, 0, 0, tzinfo=UTC)
     t_prod = t_event + timedelta(milliseconds=250)
     t_flag = t_prod + timedelta(milliseconds=1450)
     sample_row = ("tx_100", "user_00010", 1250.5, "BURST,ABNORMAL_AMOUNT", t_event, t_prod, t_flag)
@@ -103,8 +103,16 @@ def test_list_flagged_validates_limit_bounds() -> None:
 
 
 def test_get_flagged_by_id_found_and_404() -> None:
-    t0 = datetime(2026, 12, 12, 10, 0, 0, tzinfo=timezone.utc)
-    row = ("tx_42", "user_00042", 55.0, "REPEATED_FAILED_PAYMENTS", t0, t0, t0 + timedelta(seconds=2))
+    t0 = datetime(2026, 12, 12, 10, 0, 0, tzinfo=UTC)
+    row = (
+        "tx_42",
+        "user_00042",
+        55.0,
+        "REPEATED_FAILED_PAYMENTS",
+        t0,
+        t0,
+        t0 + timedelta(seconds=2),
+    )
 
     found_client = _make_client(lambda _s, p: [row] if p == ("tx_42",) else [])
     ok = found_client.get("/flagged/tx_42")

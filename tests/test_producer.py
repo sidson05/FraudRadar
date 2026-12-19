@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import random
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -56,7 +56,7 @@ def test_event_schema_and_no_ground_truth_leakage() -> None:
 def test_burst_and_failed_payment_fraud_patterns() -> None:
     pools = build_reference_pools(num_users=20, num_merchants=5, num_cities=5, seed=11)
     rng = random.Random(11)
-    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
 
     burst_pairs = build_burst_fraud(rng, pools, now)
     assert len(burst_pairs) >= 5
@@ -79,7 +79,7 @@ def test_abnormal_amount_fraud_exceeds_10x_baseline() -> None:
     pools = build_reference_pools(num_users=20, num_merchants=5, num_cities=5, seed=19)
     rng = random.Random(19)
     user = pools.users[0]
-    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
 
     event, truth = build_abnormal_amount_fraud(rng, pools, user, now)
     assert event["user_id"] == user.user_id
@@ -91,12 +91,15 @@ def test_abnormal_amount_fraud_exceeds_10x_baseline() -> None:
 def test_out_of_order_jitter_generated() -> None:
     pools = build_reference_pools(num_users=20, num_merchants=5, num_cities=5, seed=23)
     rng = random.Random(23)
-    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
 
     delays = []
     for _ in range(200):
         (event, _), _ = build_normal_event(rng, pools, now, jitter_rate=0.5)
-        delays.append((_parse_iso(event["produced_at"]) - _parse_iso(event["event_time"])).total_seconds())
+        delay_sec = (
+            _parse_iso(event["produced_at"]) - _parse_iso(event["event_time"])
+        ).total_seconds()
+        delays.append(delay_sec)
 
     delayed = [d for d in delays if d >= 30.0]
     assert len(delayed) > 50

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable, Sequence
+from collections.abc import Iterable, Sequence
 
 from .config import StreamingConfig
 
@@ -24,7 +24,9 @@ _COPY_STAGE_SQL = (
 )
 
 _UPSERT_FLAGGED_SQL = """
-INSERT INTO flagged_transactions (txn_id, user_id, amount, reasons, event_time, produced_at, flagged_at)
+INSERT INTO flagged_transactions (
+    txn_id, user_id, amount, reasons, event_time, produced_at, flagged_at
+)
 SELECT txn_id, user_id, amount, reasons, event_time, produced_at, flagged_at
 FROM _flagged_stage
 ON CONFLICT (txn_id) DO NOTHING;

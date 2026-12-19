@@ -37,7 +37,7 @@ def evaluate_batch_dataframe(
 
 
 def _run_python_batch(events_path: str) -> pd.DataFrame:
-    with open(events_path, "r", encoding="utf-8") as fh:
+    with open(events_path, encoding="utf-8") as fh:
         records = [json.loads(line) for line in fh if line.strip()]
     if not records:
         return pd.DataFrame()
@@ -99,7 +99,7 @@ def run_batch_baseline(
             else pd.DataFrame()
         )
     elif engine == "spark":
-        with open(events_path, "r", encoding="utf-8") as fh:
+        with open(events_path, encoding="utf-8") as fh:
             total_events = sum(1 for line in fh if line.strip())
         flagged_df = _run_spark_batch(events_path)
     else:

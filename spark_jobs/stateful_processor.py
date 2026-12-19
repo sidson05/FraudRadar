@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Iterable, Iterator
+from collections.abc import Iterable, Iterator
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -36,14 +36,14 @@ def evaluate_user_dataframe(
     rule_cfg: RuleConfig | None = None,
     flagged_at_utc: datetime | None = None,
 ) -> tuple[pd.DataFrame, UserFraudState, int]:
-    """Evaluate a micro-batch DataFrame for a single user and return (out_df, new_state, latest_ms)."""
+    """Evaluate a micro-batch DataFrame for a user and return (out_df, new_state, latest_ms)."""
     cfg = rule_cfg or RuleConfig()
     if pdf.empty:
         return pd.DataFrame(columns=OUTPUT_COLUMNS), state, 0
 
     sorted_pdf = pdf.sort_values("event_time", kind="mergesort").reset_index(drop=True)
     event_ms_list = _to_epoch_ms(sorted_pdf["event_time"])
-    now_naive_utc = (flagged_at_utc or datetime.now(timezone.utc)).replace(tzinfo=None)
+    now_naive_utc = (flagged_at_utc or datetime.now(UTC)).replace(tzinfo=None)
 
     is_flagged_col: list[bool] = []
     reasons_col: list[str] = []

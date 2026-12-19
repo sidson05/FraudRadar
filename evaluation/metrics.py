@@ -23,7 +23,7 @@ def compute_classification_metrics(
     ground_truth: dict[str, dict],
     flagged_ids: set[str],
 ) -> dict:
-    """Compare predicted flagged txn_ids against ground_truth {txn_id: {is_fraud, injected_reason}}."""
+    """Compare predicted flagged txn_ids against ground-truth records."""
     tp = sum(1 for tid in flagged_ids if ground_truth.get(tid, {}).get("is_fraud", False))
     fp = len(flagged_ids) - tp
     fn = sum(
@@ -124,23 +124,37 @@ def summarize_streaming_metrics(progress_records: list[dict]) -> dict:
             "p95_batch_duration_ms": 0.0,
         }
 
-    in_rates = [float(r["input_rows_per_sec"]) for r in active if r.get("input_rows_per_sec") is not None]
+    in_rates = [
+        float(r["input_rows_per_sec"])
+        for r in active
+        if r.get("input_rows_per_sec") is not None
+    ]
     proc_rates = [
         float(r["processed_rows_per_sec"])
         for r in active
         if r.get("processed_rows_per_sec") is not None
     ]
-    durations = sorted(float(r["batch_duration_ms"]) for r in active if r.get("batch_duration_ms") is not None)
+    durations = sorted(
+        float(r["batch_duration_ms"])
+        for r in active
+        if r.get("batch_duration_ms") is not None
+    )
+
+    avg_in = round(sum(in_rates) / len(in_rates), 1) if in_rates else None
+    avg_proc = round(sum(proc_rates) / len(proc_rates), 1) if proc_rates else None
+    max_proc = round(max(proc_rates), 1) if proc_rates else None
+    avg_dur = round(sum(durations) / len(durations), 1) if durations else None
+    p95_dur = round(linear_quantile(durations, 0.95), 1) if durations else None
 
     return {
         "total_batches": len(progress_records),
         "active_batches": len(active),
         "total_input_rows": total_rows,
-        "avg_input_rows_per_sec": round(sum(in_rates) / len(in_rates), 1) if in_rates else None,
-        "avg_processed_rows_per_sec": round(sum(proc_rates) / len(proc_rates), 1) if proc_rates else None,
-        "max_processed_rows_per_sec": round(max(proc_rates), 1) if proc_rates else None,
-        "avg_batch_duration_ms": round(sum(durations) / len(durations), 1) if durations else None,
-        "p95_batch_duration_ms": round(linear_quantile(durations, 0.95), 1) if durations else None,
+        "avg_input_rows_per_sec": avg_in,
+        "avg_processed_rows_per_sec": avg_proc,
+        "max_processed_rows_per_sec": max_proc,
+        "avg_batch_duration_ms": avg_dur,
+        "p95_batch_duration_ms": p95_dur,
     }
 
 

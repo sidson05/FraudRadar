@@ -79,10 +79,14 @@ Evaluated per `user_id` in chronological event-time order with a 2-minute waterm
 ## Verification & Benchmarks
 
 ### Verified Local Checks
-- **Unit & pipeline test suite (`python -m pytest -v`):** Covers producer fraud calibration, rate limiting, rule boundaries, `GroupState` timeouts, Postgres `COPY` idempotency, FastAPI endpoints, and producer-to-rule-engine end-to-end parity.
+- **Lint & Tests (`make lint && make test`):** `ruff check .` (0 errors) and `pytest -v` (**38 passing tests** covering producer fraud calibration, rate limiting, rule boundaries, `GroupState` timeouts, Postgres `COPY` idempotency, FastAPI endpoints, batch baseline, evaluation metrics, and producer-to-rule-engine parity).
 - **Local producer dry-run throughput (`--dry-run`):**
   - Unthrottled (`--rate 0`, 50,000 events): **33,027.2 events/sec** (2.662% fraud)
   - 10K target (`--rate 10000`, 20,000 events): **9,417.9 events/sec** (2.63% fraud)
+- **Offline multi-rate batch baseline benchmark (`make benchmark-dry`, 1s per tier with scaled user pools):**
+  - `1,000/s` (actual `994.0/s`): **100.00%** precision / **42.86%** per-event causal recall
+  - `5,000/s` (actual `4,992.0/s`): **98.68%** precision / **43.35%** per-event causal recall
+  - `10,000/s` (actual `9,718.5/s`): **98.59%** precision / **40.46%** per-event causal recall
 
 ### Live Docker Benchmark Results (Phase 5 Evaluation)
 

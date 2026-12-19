@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pandas as pd
@@ -106,7 +106,7 @@ def test_multi_rule_combination() -> None:
 
 
 def test_evaluate_user_dataframe_sorts_out_of_order_microbatch() -> None:
-    t0 = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
     # Deliberately out of order in the micro-batch; 5th chronological event is at t0+40s
     rows = [
         {
@@ -133,7 +133,7 @@ def test_evaluate_user_dataframe_sorts_out_of_order_microbatch() -> None:
 
 
 def test_group_state_update_and_timeout_removal() -> None:
-    t0 = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
     watermark_ms = int((t0 + timedelta(minutes=10)).timestamp() * 1000)
 
     state = GroupState(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from spark_jobs.postgres_sink import persist_batch_to_postgres, rows_to_flagged_tuples
@@ -55,7 +55,7 @@ class _FakeConnection:
 
 def test_persist_batch_with_flagged_rows_uses_copy_and_idempotent_upsert() -> None:
     conn = _FakeConnection()
-    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
     flagged = [("tx1", "user_1", 999.0, "ABNORMAL_AMOUNT", now, now, now)]
 
     persist_batch_to_postgres(conn, batch_id=7, total_rows=100, flagged_rows=flagged)
@@ -81,7 +81,7 @@ def test_persist_batch_without_flagged_rows_skips_copy() -> None:
 
 
 def test_rows_to_flagged_tuples_extracts_ordered_fields() -> None:
-    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=UTC)
     row = SimpleNamespace(
         txn_id="t1",
         user_id="u1",

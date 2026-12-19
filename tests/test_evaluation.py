@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 
 from evaluation.benchmark import run_dry_run_benchmark
-from evaluation.evaluate import evaluate_run, format_markdown_row, main as eval_main
+from evaluation.evaluate import format_markdown_row
+from evaluation.evaluate import main as eval_main
 from evaluation.metrics import (
     compute_batch_parity,
     compute_classification_metrics,
@@ -49,9 +50,27 @@ def test_compute_latency_percentiles_and_empty() -> None:
 
 def test_summarize_streaming_metrics_ignores_idle_batches() -> None:
     progress = [
-        {"batch_id": 0, "num_input_rows": 0, "input_rows_per_sec": 0.0, "processed_rows_per_sec": 0.0, "batch_duration_ms": 50},
-        {"batch_id": 1, "num_input_rows": 2000, "input_rows_per_sec": 1000.0, "processed_rows_per_sec": 2500.0, "batch_duration_ms": 800},
-        {"batch_id": 2, "num_input_rows": 3000, "input_rows_per_sec": 1500.0, "processed_rows_per_sec": 3500.0, "batch_duration_ms": 1000},
+        {
+            "batch_id": 0,
+            "num_input_rows": 0,
+            "input_rows_per_sec": 0.0,
+            "processed_rows_per_sec": 0.0,
+            "batch_duration_ms": 50,
+        },
+        {
+            "batch_id": 1,
+            "num_input_rows": 2000,
+            "input_rows_per_sec": 1000.0,
+            "processed_rows_per_sec": 2500.0,
+            "batch_duration_ms": 800,
+        },
+        {
+            "batch_id": 2,
+            "num_input_rows": 3000,
+            "input_rows_per_sec": 1500.0,
+            "processed_rows_per_sec": 3500.0,
+            "batch_duration_ms": 1000,
+        },
     ]
     summary = summarize_streaming_metrics(progress)
     assert summary["total_batches"] == 3

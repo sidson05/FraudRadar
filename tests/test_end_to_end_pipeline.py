@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 
@@ -35,7 +35,7 @@ def test_producer_stream_detected_by_spark_rule_engine() -> None:
 
     # Simulate 2,400s (40 min) of traffic across 1,000 users (~0.4 txns/user per 2-min window)
     # so users build >=3 history for abnormal-amount checks without random 2-min burst collisions
-    base_ts = datetime(2026, 12, 13, 12, 0, 0, tzinfo=timezone.utc)
+    base_ts = datetime(2026, 12, 13, 12, 0, 0, tzinfo=UTC)
     events = []
     truth_by_id = {}
     for i in range(8000):
@@ -71,7 +71,7 @@ def test_producer_stream_detected_by_spark_rule_engine() -> None:
     assert FAILED_PAYMENTS_REASON in flagged_reasons
     assert ABNORMAL_AMOUNT_REASON in flagged_reasons
 
-    # Confirm strong precision (>75%); remaining FPs come from borderline 4-txn noise + normal txns trailing a burst
+    # Confirm >75% precision; remaining FPs are 4-txn noise + normal txns trailing a burst
     true_positives = sum(1 for tid in flagged_ids if truth_by_id[tid]["is_fraud"])
     precision = true_positives / len(flagged_ids)
     assert precision >= 0.75

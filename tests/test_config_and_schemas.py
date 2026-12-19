@@ -20,7 +20,7 @@ def test_streaming_config_parse_and_dsn(monkeypatch) -> None:
     assert cfg.console_only is True
     assert cfg.shuffle_partitions == 4
 
-    # StreamingConfig defaults are evaluated at class definition time, so verify explicit construction
+    # StreamingConfig defaults are evaluated at import time, so verify explicit construction
     explicit = StreamingConfig(
         postgres_host="db.internal",
         postgres_port=5433,

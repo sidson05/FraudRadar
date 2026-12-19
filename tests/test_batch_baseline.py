@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -11,7 +11,7 @@ from spark_jobs.batch_baseline import main, run_batch_baseline
 
 
 def _write_sample_events(path) -> list[dict]:
-    t0 = datetime(2026, 12, 19, 10, 0, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 12, 19, 10, 0, 0, tzinfo=UTC)
     events = []
     # 5 rapid events for user_burst -> 5th triggers BURST
     for idx in range(5):

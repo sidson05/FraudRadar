@@ -1,4 +1,4 @@
-.PHONY: up down logs ps test smoke produce-1k produce-5k produce-10k stats batch-baseline evaluate benchmark-dry benchmark-docker
+.PHONY: up down logs ps test lint smoke produce-1k produce-5k produce-10k stats batch-baseline evaluate benchmark-dry benchmark-docker
 
 up:
 	docker compose up -d --build
@@ -14,6 +14,9 @@ ps:
 
 test:
 	python -m pytest -v
+
+lint:
+	python -m ruff check .
 
 smoke:
 	python scripts/smoke_check.py --base-url http://localhost:8000

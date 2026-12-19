@@ -33,7 +33,7 @@ fraud-pipeline/
 ├── sql/init.sql               # Postgres tables, indexes & v_fraud_reason_counts view
 ├── scripts/smoke_check.py     # Live HTTP health & stats verification script
 ├── docs/                      # Architecture deep-dive & demo/resume notes
-├── evaluation/                # Ground-truth & streaming metrics output directory
+├── evaluation/                # Throughput, latency, precision/recall & benchmark scripts
 └── tests/                     # Unit & producer-to-rule-engine tests
 ```
 
@@ -84,12 +84,26 @@ Evaluated per `user_id` in chronological event-time order with a 2-minute waterm
   - Unthrottled (`--rate 0`, 50,000 events): **33,027.2 events/sec** (2.662% fraud)
   - 10K target (`--rate 10000`, 20,000 events): **9,417.9 events/sec** (2.63% fraud)
 
-### Live Docker Benchmark Results (Template for Phase 5 Runs)
+### Live Docker Benchmark Results (Phase 5 Evaluation)
 
-| Target Rate | Sustained Processed/sec | p50 Latency | p95 Latency | Precision / Recall |
-|---:|---:|---:|---:|---:|
-| 1,000/s | _Pending live run_ | _Pending_ | _Pending_ | _Pending_ |
-| 5,000/s | _Pending live run_ | _Pending_ | _Pending_ | _Pending_ |
-| 10,000/s | _Pending live run_ | _Pending_ | _Pending_ | _Pending_ |
+Run the automated 1K / 5K / 10K benchmark suite against the running Docker Compose stack, or run the daily batch Spark baseline for parity & wall-clock comparison:
+
+```bash
+# Run full 1K, 5K, and 10K events/sec benchmarks and generate evaluation/RESULTS.md
+make benchmark-docker
+
+# Or run the batch baseline & evaluator individually:
+make batch-baseline
+make evaluate
+
+# Offline dry-run benchmark (no Docker required):
+make benchmark-dry
+```
+
+| Target Rate | Sustained Processed/sec | p50 Latency | p95 Latency | p99 Latency | Precision / Recall |
+|---:|---:|---:|---:|---:|---:|
+| 1,000/s | _Pending live Docker run_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
+| 5,000/s | _Pending live Docker run_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
+| 10,000/s | _Pending live Docker run_ | _Pending_ | _Pending_ | _Pending_ | _Pending_ |
 
 See [docs/RESUME_NOTES.md](docs/RESUME_NOTES.md) for the demo capture checklist and resume bullet templates.

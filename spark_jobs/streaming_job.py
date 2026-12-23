@@ -8,11 +8,11 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.streaming.state import GroupStateTimeout
 
-from .config import StreamingConfig, parse_args
-from .metrics_listener import StreamingMetricsListener
-from .postgres_sink import ForeachBatchWriter
-from .schemas import EVALUATED_OUTPUT_SCHEMA, KAFKA_EVENT_SCHEMA, STATE_SCHEMA
-from .stateful_processor import process_user_group
+from spark_jobs.config import StreamingConfig, parse_args
+from spark_jobs.metrics_listener import StreamingMetricsListener
+from spark_jobs.postgres_sink import ForeachBatchWriter
+from spark_jobs.schemas import EVALUATED_OUTPUT_SCHEMA, KAFKA_EVENT_SCHEMA, STATE_SCHEMA
+from spark_jobs.stateful_processor import process_user_group
 
 
 def build_spark_session(config: StreamingConfig) -> SparkSession:

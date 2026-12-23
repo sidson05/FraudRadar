@@ -1,9 +1,9 @@
-FROM python:3.11-slim
+FROM python:3.11-slim-bookworm
 
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends default-jre-headless procps \
+    && apt-get install -y --no-install-recommends openjdk-17-jre-headless procps \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
@@ -21,11 +21,14 @@ jars = [ \
   'https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar', \
 ]; \
 [urllib.request.urlretrieve(u, os.path.join(jars_dir, os.path.basename(u))) for u in jars]" \
-    && mkdir -p /opt/spark/bin /opt/spark-data/checkpoints /opt/spark-data/clean_transactions /evaluation \
-    && ln -sf /usr/local/bin/spark-submit /opt/spark/bin/spark-submit
+    && SPARK_PKG=$(python3 -c "import pyspark, os; print(os.path.dirname(pyspark.__file__))") \
+    && rm -rf /opt/spark && ln -s "$SPARK_PKG" /opt/spark \
+    && mkdir -p /opt/spark-data/checkpoints /opt/spark-data/clean_transactions /evaluation
 
 COPY . /app/spark_jobs/
 
+ENV SPARK_HOME=/opt/spark
 ENV PYSPARK_PYTHON=python3
 ENV PYSPARK_DRIVER_PYTHON=python3
 ENV PYTHONPATH=/app
+ENV JDK_JAVA_OPTIONS="--add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED -Dio.netty.tryReflectionSetAccessible=true"

@@ -11,9 +11,9 @@ from collections import Counter
 
 import pandas as pd
 
-from .config import RuleConfig
-from .rules import UserFraudState
-from .stateful_processor import evaluate_user_dataframe
+from spark_jobs.config import RuleConfig
+from spark_jobs.rules import UserFraudState
+from spark_jobs.stateful_processor import evaluate_user_dataframe
 
 
 def evaluate_batch_dataframe(
@@ -51,7 +51,7 @@ def _run_spark_batch(events_path: str) -> pd.DataFrame:
     from pyspark.sql import SparkSession
     from pyspark.sql import functions as F
 
-    from .schemas import EVALUATED_OUTPUT_SCHEMA, KAFKA_EVENT_SCHEMA
+    from spark_jobs.schemas import EVALUATED_OUTPUT_SCHEMA, KAFKA_EVENT_SCHEMA
 
     spark = (
         SparkSession.builder.appName("FraudRadar-BatchBaseline")

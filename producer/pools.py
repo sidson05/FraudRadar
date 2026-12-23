@@ -17,7 +17,7 @@ _FALLBACK_CITIES = (
 )
 
 
-@dataclass
+@dataclass(slots=True)
 class UserProfile:
     user_id: str
     baseline_avg: float

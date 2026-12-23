@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from datetime import datetime
+from urllib.parse import urlparse
 
 
 def _parse_iso(ts: str) -> datetime:
@@ -53,16 +55,58 @@ def load_flagged_from_jsonl(path: str) -> tuple[set[str], list[float]]:
     return flagged_ids, latencies_ms
 
 
+def _load_flagged_via_docker_psql(dsn: str, sql: str) -> tuple[set[str], list[float]]:
+    """Fallback loader using docker exec psql when psycopg is not installed on host."""
+    parsed = urlparse(dsn)
+    user = parsed.username or os.getenv("POSTGRES_USER", "fraud_user")
+    db = parsed.path.lstrip("/") or os.getenv("POSTGRES_DB", "fraud_db")
+    container = os.getenv("POSTGRES_CONTAINER", "fraud-postgres")
+
+    proc = subprocess.run(
+        [
+            "docker",
+            "exec",
+            container,
+            "psql",
+            "-U",
+            user,
+            "-d",
+            db,
+            "-At",
+            "-F",
+            ",",
+            "-c",
+            " ".join(sql.split()),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    flagged_ids: set[str] = set()
+    latencies_ms: list[float] = []
+    for line in proc.stdout.splitlines():
+        if not line.strip():
+            continue
+        txn_id, _, latency_str = line.partition(",")
+        flagged_ids.add(txn_id.strip())
+        if latency_str.strip():
+            latencies_ms.append(float(latency_str.strip()))
+    return flagged_ids, latencies_ms
+
+
 def load_flagged_from_postgres(dsn: str) -> tuple[set[str], list[float]]:
     """Load flagged txn_ids and end-to-end latencies (flagged_at - produced_at) from Postgres."""
-    import psycopg
-
     sql = """
     SELECT
         txn_id,
         GREATEST(0.0, EXTRACT(EPOCH FROM (flagged_at - produced_at)) * 1000.0) AS latency_ms
     FROM flagged_transactions;
     """
+    try:
+        import psycopg
+    except ModuleNotFoundError:
+        return _load_flagged_via_docker_psql(dsn, sql)
+
     flagged_ids: set[str] = set()
     latencies_ms: list[float] = []
     with psycopg.connect(dsn, connect_timeout=5) as conn:

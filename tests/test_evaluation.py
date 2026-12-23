@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import builtins
 import json
+import sys
+from types import SimpleNamespace
 
 from evaluation.benchmark import run_dry_run_benchmark
 from evaluation.evaluate import format_markdown_row
 from evaluation.evaluate import main as eval_main
+from evaluation.loaders import load_flagged_from_postgres
 from evaluation.metrics import (
     compute_batch_parity,
     compute_classification_metrics,
@@ -176,3 +180,23 @@ def test_dry_run_benchmark_generates_markdown_report(tmp_path) -> None:
     content = md_out.read_text(encoding="utf-8")
     assert "FraudRadar Benchmark Results (dry-run mode)" in content
     assert "1,000/s (offline batch)" in content
+
+
+def test_load_flagged_from_postgres_falls_back_to_docker_psql(monkeypatch) -> None:
+    real_import = builtins.__import__
+
+    def _no_psycopg(name, *args, **kwargs):
+        if name == "psycopg":
+            raise ModuleNotFoundError("No module named 'psycopg'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _no_psycopg)
+    monkeypatch.delitem(sys.modules, "psycopg", raising=False)
+    monkeypatch.setattr(
+        "evaluation.loaders.subprocess.run",
+        lambda *_a, **_kw: SimpleNamespace(stdout="tx_1,125.5\ntx_2,340.0\n"),
+    )
+
+    ids, latencies = load_flagged_from_postgres("postgresql://fraud_user:pw@localhost:5432/fraud_db")
+    assert ids == {"tx_1", "tx_2"}
+    assert latencies == [125.5, 340.0]

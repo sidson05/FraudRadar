@@ -14,6 +14,7 @@ from producer.producer import run_producer
 from spark_jobs.batch_baseline import run_batch_baseline
 
 from .evaluate import evaluate_run, format_markdown_row
+from .loaders import load_streaming_progress
 
 
 def _reset_docker_state(metrics_log: str) -> None:
@@ -83,11 +84,30 @@ def run_dry_run_benchmark(
     return reports
 
 
+def _wait_for_spark_drain(
+    metrics_path: str,
+    expected_events: int,
+    timeout_sec: float = 180.0,
+) -> None:
+    """Wait until Spark StreamingMetricsListener records all produced rows (or timeout)."""
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        records = load_streaming_progress(metrics_path)
+        processed = sum(int(r.get("num_input_rows", 0)) for r in records)
+        if (
+            processed >= expected_events
+            and records
+            and int(records[-1].get("num_input_rows", 0)) == 0
+        ):
+            return
+        time.sleep(2.0)
+
+
 def run_docker_benchmark(
     rates: list[int],
     duration_sec: float,
     output_md: str,
-    drain_wait_sec: float = 10.0,
+    drain_wait_sec: float = 180.0,
 ) -> list[dict]:
     """Execute live Kafka + Spark + Postgres benchmarks at each rate via Docker Compose."""
     reports: list[dict] = []
@@ -97,6 +117,7 @@ def run_docker_benchmark(
         events_path = f"/evaluation/events_{rate}.jsonl"
         gt_path = f"/evaluation/ground_truth_{rate}.jsonl"
         batch_json = f"/evaluation/batch_{rate}.json"
+        num_users = max(10_000, int(rate * min(duration_sec, 120.0) * 2.5))
 
         _reset_docker_state(metrics_path)
         subprocess.run(
@@ -114,7 +135,7 @@ def run_docker_benchmark(
                 "--duration",
                 str(duration_sec),
                 "--num-users",
-                str(max(10000, rate * 20)),
+                str(num_users),
                 "--ground-truth-path",
                 gt_path,
                 "--events-out-path",
@@ -122,7 +143,11 @@ def run_docker_benchmark(
             ],
             check=True,
         )
-        time.sleep(drain_wait_sec)
+        _wait_for_spark_drain(
+            metrics_path,
+            expected_events=int(rate * duration_sec * 0.95),
+            timeout_sec=drain_wait_sec,
+        )
         subprocess.run(
             [
                 "docker",
